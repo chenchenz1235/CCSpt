@@ -1,14 +1,18 @@
 import fs from 'node:fs/promises';import path from 'node:path';
-import {loadConfig,connect,oaPages,choosePage,start,collectFrames,isMainUrl} from './common.mjs';
+import {loadConfig,connect,oaPages,choosePage,start,collectFrames,openSite} from './common.mjs';
 const [command='help',...args]=process.argv.slice(2);
 const option=name=>{const i=args.indexOf(name);return i<0?undefined:args[i+1];};
 let browser;
 try{
- if(command==='help'){console.log('OA Edge/CDP: start | status | tabs | capture [--url MATCH] | find TEXT [--url MATCH] | query waiting|sent [TITLE]');}
+ if(command==='help'){console.log('OA Edge/CDP: start | open URL | status | tabs | capture [--url MATCH] | find TEXT [--url MATCH] | query waiting|sent [TITLE]');}
  else{
-  if(!['start','status','tabs','capture','find','query'].includes(command))throw Error('Unknown command. Run help.');
+  if(!['start','open','status','tabs','capture','find','query'].includes(command))throw Error('Unknown command. Run help.');
   const config=await loadConfig();
   if(command==='start'){console.log(await start(config));}
+  else if(command==='open'){
+   if(args.length!==1)throw Error('Provide one OA or mirror URL.');
+   console.log(JSON.stringify(await openSite(config,args[0]),null,2));
+  }
   else{
    browser=await connect(config);const pages=oaPages(browser,config);
    if(['status','tabs'].includes(command)){

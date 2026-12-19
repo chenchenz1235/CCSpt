@@ -51,6 +51,8 @@
 
 [oa-control · OA 操作助手](labs/skills/oa-control/README.md)（试用）：通用查询、流程排查、研发日报填写；登录和正式发送前确认，项目多匹配时请用户选择，其他表单按验证逐步积累。
 
+[oa-knowledge-base · SPB2 知识库助手](labs/skills/oa-knowledge-base/README.md)（试用），用于核对共享目录、提交测试资料、上传后回读校验及提供下载路径。
+
 > 请读取 https://github.com/chenchenz1235/CCSpt/blob/main/docs/guides/playwright-cdp-edge.md ，帮我安装 OA Skill 和脚本，配置我的 OA 地址，使用 Edge 完成首次只读体验。
 
 默认人工登录；需要离开电脑完成登录的人可自行参考可选的本机加密方法，不作为默认或推荐方式，启用与风险由使用者评估。

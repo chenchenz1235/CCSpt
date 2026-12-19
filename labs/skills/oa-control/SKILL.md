@@ -11,6 +11,10 @@ description: 使用 Microsoft Edge 和 Playwright CDP 脚本操作致远 OA，�
 
 先运行 `node scripts/oa.mjs status`，复用已登录页面；未连接时 `node scripts/oa.mjs start` 打开专用 Edge。不要把 CDP 可连接当成 OA 已登录，也不要替换成 Chrome。按 URL/标题选页，标签序号可能变化。
 
+用户指定另一个 OA 或镜像入口时，用同一套 Edge/CDP 脚本运行 `node scripts/oa.mjs open URL`。它复用同站点标签，连接未就绪时启动专用 Edge 并等待；操作前按实际页面核对登录状态。常规查询仍按本地配置的 OA 站点筛选标签。默认后台使用已连接的页面。
+
+OA 镜像中的 SPB2 文件平台和知识库资料提交，参见相邻 [oa-knowledge-base](../oa-knowledge-base/SKILL.md)。
+
 默认由用户人工登录。需要登录时先在聊天中确认；本次明确要求“登录OA”视为本次授权，不重复询问。已经登录则直接工作。
 用户明确需要无需现场操作的登录功能时，才阅读 [references/optional-login.md](references/optional-login.md)；这是可选参考，不是默认或推荐方式，启用与安全风险由使用者自行评估。不默认运行配置或保存凭据。
 

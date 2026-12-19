@@ -11,6 +11,11 @@ test('Edge CDP, synthetic optional login and list query',{timeout:90000},async(t
   if(loggedIn&&u.searchParams.get('method')==='main'){res.end(`<body><div onclick="document.querySelector('#nav').hidden=false">协同工作</div><div id="nav" hidden><div onclick="document.querySelector('iframe').src='/list?method=listWaitSend'">待发事项</div><div onclick="document.querySelector('iframe').src='/list?method=listSent'">已发事项</div></div><iframe name="mainIframe"></iframe></body>`);return;}
   res.end(`<body><input id="login_username"><input id="login_password" type="password"><button id="login_button" onclick="fetch('/fixture-login',{method:'POST',body:new URLSearchParams({username:document.querySelector('#login_username').value,password:document.querySelector('#login_password').value})}).then(()=>location.href='/seeyon/main.do?method=main')">登录</button></body>`);
  });
+ const mirrorServer = http.createServer((_request, response) => {
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  response.end('<title>OA mirror fixture</title><button id="login_button">Login</button>');
+ });
+ const mirrorPort = await listen(mirrorServer);
  const port=await listen(server),reserve=http.createServer(),cdpPort=await listen(reserve);await new Promise(r=>reserve.close(r));
  const temp=await fs.mkdtemp(path.join(root,'.test-'));let owner,attached;
  try{
@@ -26,6 +31,20 @@ test('Edge CDP, synthetic optional login and list query',{timeout:90000},async(t
   const sent=await query(attached,config,'sent','报告示例');assert.equal(sent.rows.length,1);assert.equal(sent.rows[0].state,'已发');
   const captured=await collectFrames(page);assert.ok(captured.some(f=>f.text.includes('报告示例')));
   const status=await child(path.join(root,'scripts/oa.mjs'),['status'],env,'');assert.equal(status.code,0);assert.equal(JSON.parse(status.stdout).tabs[0].signedInNavigation,true);
- }finally{if(attached)await attached.close();if(owner)await owner.close();await new Promise(r=>server.close(r));if(path.dirname(path.resolve(temp))!==path.resolve(root)||!path.basename(temp).startsWith('.test-'))throw Error('Unexpected cleanup target');await fs.rm(temp,{recursive:true,force:true});}
+  const cli = path.join(root, 'scripts/oa.mjs');
+  const mirrorUrl = 'http://127.0.0.1:' + mirrorPort + '/';
+  const mirror = await child(cli, ['open', mirrorUrl], env, '');
+  assert.equal(mirror.code, 0, mirror.stderr);
+  assert.deepEqual(JSON.parse(mirror.stdout), {
+    reused: false, httpStatus: 200, url: mirrorUrl,
+    title: 'OA mirror fixture', loginFormVisible: true,
+  });
+  const reused = await child(cli, ['open', mirrorUrl], env, '');
+  assert.equal(reused.code, 0, reused.stderr);
+  assert.equal(JSON.parse(reused.stdout).reused, true);
+  const defaultStatus = await child(cli, ['status'], env, '');
+  assert.equal(defaultStatus.code, 0, defaultStatus.stderr);
+  assert.deepEqual(JSON.parse(defaultStatus.stdout).tabs.map(tab => new URL(tab.url).origin), [config.origin]);
+ }finally{if(attached)await attached.close();if(owner)await owner.close();await Promise.all([server,mirrorServer].map(instance=>new Promise(r=>instance.close(r))));if(path.dirname(path.resolve(temp))!==path.resolve(root)||!path.basename(temp).startsWith('.test-'))throw Error('Unexpected cleanup target');await fs.rm(temp,{recursive:true,force:true});}
 });
 

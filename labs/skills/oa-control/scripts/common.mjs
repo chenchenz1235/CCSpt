@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
 export const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export function validateConfig(input){
@@ -27,5 +28,57 @@ export async function start(config){
  const child=spawn(exe,['--remote-debugging-address=127.0.0.1',`--remote-debugging-port=${port}`,`--user-data-dir=${config.profileDir}`,'--no-first-run',config.oaUrl],{detached:true,stdio:'ignore',windowsHide:true});
  await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();return 'Dedicated Edge opened. Sign in manually unless you deliberately enabled optional login.';
 }
+async function connectForOpen(config, target) {
+  try {
+    return await connect(config);
+  } catch {
+    await start({ ...config, oaUrl: target.href });
+    const deadline = Date.now() + 15000;
+    while (true) {
+      try {
+        return await connect(config);
+      } catch (error) {
+        if (Date.now() >= deadline) {
+          throw new Error('Edge was started, but its loopback CDP endpoint is not ready.', { cause: error });
+        }
+        await delay(500);
+      }
+    }
+  }
+}
+
+export async function openSite(config, address) {
+  const target = new URL(address);
+  if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) {
+    throw new Error('Provide an HTTP or HTTPS site URL without embedded credentials.');
+  }
+
+  const browser = await connectForOpen(config, target);
+  try {
+    const pages = oaPages(browser, { origin: target.origin });
+    const siteRoot = target.pathname === '/' && !target.search && !target.hash;
+    const existing = pages.find(page => page.url() === target.href) ?? pages[0];
+    const context = existing?.context() ?? browser.contexts()[0];
+    if (!context) throw new Error('No Edge browser context is available.');
+    const page = existing ?? await context.newPage();
+    const reused = Boolean(existing && (siteRoot || existing.url() === target.href));
+    const response = reused
+      ? null
+      : await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    if (response && !response.ok()) throw new Error('The site returned HTTP ' + response.status() + '.');
+
+    const current = new URL(page.url());
+    return {
+      reused,
+      httpStatus: response?.status() ?? null,
+      url: current.origin + current.pathname,
+      title: await page.title(),
+      loginFormVisible: await page.locator('#login_button').isVisible(),
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
 export async function collectFrames(page){const frames=[];for(const f of page.frames()){try{if(new URL(f.url()).origin!==new URL(page.url()).origin)continue;}catch{continue;}frames.push({name:f.name(),url:f.url(),text:await f.locator('body').innerText({timeout:5000}).catch(()=>'' )});}return frames;}
 
